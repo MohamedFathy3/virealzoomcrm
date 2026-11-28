@@ -55,13 +55,41 @@ export const taskSchema = z.object({
 });
 
 export const financeSchema = z.object({
-  type: z.enum(['SERVICE_REVENUE', 'ADDITIONAL_REVENUE', 'OPERATING_EXPENSE', 'EMPLOYEE_SALARY', 'DIRECT_CLIENT_COST', 'MARKETING_EXPENSE', 'OTHER_EXPENSE']),
+  type: z.enum(['SERVICE_REVENUE', 'ADDITIONAL_REVENUE', 'CURRENT_REVENUE', 'OPERATING_EXPENSE', 'EMPLOYEE_SALARY', 'DIRECT_CLIENT_COST', 'MARKETING_EXPENSE', 'OTHER_EXPENSE']),
   amount: z.coerce.number().positive(),
   date: z.string().min(1),
   paymentMethod: z.string().optional(),
   category: z.string().optional(),
   clientId: z.string().optional(),
+  bankAccountId: z.string().optional(),
+  accountId: z.string().optional(),
   description: z.string().optional()
+});
+
+export const bankAccountSchema = z.object({
+  name: z.string().trim().min(2).max(191),
+  bankName: z.string().trim().min(2).max(191),
+  accountNumber: z.string().trim().max(191).optional(),
+  iban: z.string().trim().max(191).optional(),
+  openingBalance: z.coerce.number().finite().max(9999999999.99).default(0),
+  notes: z.string().max(5000).optional()
+});
+
+export const bankTransactionSchema = z.object({
+  bankAccountId: z.string().min(1),
+  type: z.enum(['DEPOSIT', 'WITHDRAWAL', 'ADJUSTMENT']),
+  amount: z.coerce.number().finite().positive(),
+  date: z.string().min(1),
+  description: z.string().optional(),
+  referenceNo: z.string().optional()
+});
+
+export const accountSchema = z.object({
+  code: z.string().trim().min(1).max(32),
+  name: z.string().trim().min(2).max(191),
+  type: z.enum(['ASSET', 'LIABILITY', 'EQUITY', 'REVENUE', 'EXPENSE']),
+  parentId: z.string().optional(),
+  description: z.string().max(5000).optional()
 });
 
 export const adTransactionSchema = z.object({
@@ -111,7 +139,8 @@ export const clientPaymentSchema = z.object({
   amount: z.coerce.number().finite().positive().max(9999999999.99)
     .refine(amount => Math.abs(amount * 100 - Math.round(amount * 100)) < 0.000001, 'مبلغ الدفعة يجب ألا يتجاوز منزلتين عشريتين'),
   date: z.string().min(1),
-  paymentMethod: z.enum(['إنستا باي', 'محفظة إلكترونية', 'نقدي', 'تحويل بنكي', 'بطاقة', 'أخرى'])
+  paymentMethod: z.enum(['إنستا باي', 'محفظة إلكترونية', 'نقدي', 'تحويل بنكي', 'بطاقة', 'أخرى']),
+  bankAccountId: z.string().optional()
 });
 
 export const clientFollowUpSchema = z.object({

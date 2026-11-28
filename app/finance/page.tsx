@@ -16,7 +16,7 @@ export default async function FinancePage() {
   if (!user) redirect('/login');
   if (!canAccessFinance(user.role)) redirect('/');
 
-  const [transactions, clients, totals] = await Promise.all([
+  const [transactions, clients, banks, totals] = await Promise.all([
     prisma.financeTransaction.findMany({
       orderBy: { date: 'desc' },
       take: 30,
@@ -46,12 +46,13 @@ export default async function FinancePage() {
       }
     }),
     prisma.client.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+    prisma.bankAccount.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, bankName: true } }),
     prisma.financeTransaction.groupBy({ by: ['type'], _sum: { amount: true } })
   ]);
   const amount = (type: string) => Number(totals.find(t => t.type === type)?._sum.amount ?? 0);
-  const revenue = amount('SERVICE_REVENUE') + amount('ADDITIONAL_REVENUE');
+  const revenue = amount('SERVICE_REVENUE') + amount('ADDITIONAL_REVENUE') + amount('CURRENT_REVENUE');
   const expenses = totals
-    .filter(t => !['SERVICE_REVENUE', 'ADDITIONAL_REVENUE'].includes(t.type))
+    .filter(t => !['SERVICE_REVENUE', 'ADDITIONAL_REVENUE', 'CURRENT_REVENUE'].includes(t.type))
     .reduce((sum, t) => sum + Number(t._sum.amount ?? 0), 0);
   const transactionDetails = transactions.map(transaction => ({
     id: transaction.id,
@@ -106,7 +107,7 @@ export default async function FinancePage() {
           </div>
           <div className="card card-pad">
             <SectionTitle eyebrow="NEW ENTRY" title="تسجيل حركة" description="كل إدخال يضيف سجل تدقيق غير قابل للمحو." />
-            <FinanceForm clients={clients} />
+            <FinanceForm clients={clients} banks={banks} />
           </div>
         </div>
       </div>

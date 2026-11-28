@@ -72,7 +72,7 @@ export function FinanceTransactions({
   const [saving, setSaving] = useState(false);
   const [editError, setEditError] = useState('');
   const closeButton = useRef<HTMLButtonElement>(null);
-  const isRevenue = (type: string) => ['SERVICE_REVENUE', 'ADDITIONAL_REVENUE'].includes(type);
+  const isRevenue = (type: string) => ['SERVICE_REVENUE', 'ADDITIONAL_REVENUE', 'CURRENT_REVENUE'].includes(type);
 
   async function updateTransaction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -208,7 +208,7 @@ export function FinanceTransactions({
                     <span className="label">نوع الحركة</span>
                     <select name="type" required className="input" defaultValue={selected.type}>
                       <option value="SERVICE_REVENUE">إيراد خدمة</option>
-                      <option value="ADDITIONAL_REVENUE">إيراد إضافي</option>
+                      <option value="ADDITIONAL_REVENUE">إيراد إضافي</option><option value="CURRENT_REVENUE">إيرادات متداولة</option>
                       <option value="OPERATING_EXPENSE">مصروف تشغيلي</option>
                       <option value="EMPLOYEE_SALARY">راتب موظف</option>
                       <option value="DIRECT_CLIENT_COST">تكلفة مباشرة لعميل</option>

@@ -48,7 +48,7 @@ export default async function ClientDetailsPage({ params }: { params: Promise<{ 
   const salesEmployee = Boolean(employee && isSalesDepartment(employee.department.name));
   const salesManager = Boolean(manager && isSalesDepartment(manager.department.name) && manager.managedDepartment?.id === manager.departmentId);
   const canViewClientPayments = canAccessFinance(user.role) || salesEmployee || salesManager;
-  const [clientPayments, legacyServicePayments] = canViewClientPayments
+  const [clientPayments, legacyServicePayments, availableBanks] = canViewClientPayments
     ? await Promise.all([
       prisma.clientPayment.findMany({
       where: { clientId: client.id },
@@ -56,12 +56,13 @@ export default async function ClientDetailsPage({ params }: { params: Promise<{ 
       select: { id: true, paymentNo: true, amount: true, date: true, paymentMethod: true, adBudgetAmount: true }
       }),
       prisma.financeTransaction.findMany({
-        where: { clientId: client.id, type: 'SERVICE_REVENUE', clientPayment: null },
+        where: { clientId: client.id, type: { in: ['SERVICE_REVENUE', 'CURRENT_REVENUE'] }, clientPayment: null },
         orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
         select: { id: true, transactionNo: true, amount: true, date: true, paymentMethod: true }
-      })
+      }),
+      prisma.bankAccount.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, bankName: true } })
     ])
-    : [[], []];
+    : [[], [], []];
   const servicePayments = [
     ...clientPayments.map(payment => ({
       id: payment.id,
@@ -158,7 +159,7 @@ export default async function ClientDetailsPage({ params }: { params: Promise<{ 
           {paymentsByMethod.size > 0 ? <div className="mt-3 space-y-2 border-t border-[#eeeaf4] pt-3">
             {[...paymentsByMethod].map(([method, total]) => <div key={method} className="flex justify-between gap-3 text-xs"><span className="text-[#625c6d]">{method}</span><span className="font-bold text-[#241744]">{currencyPrecise(total)}</span></div>)}
           </div> : <p className="mt-3 border-t border-[#eeeaf4] pt-3 text-xs text-[#8a8396]">لا توجد تحصيلات خدمات مسجلة حتى الآن.</p>}
-          {(salesEmployee || salesManager || canAccessFinance(user.role)) && client.status === 'ACTIVE' && outstanding > 0 && <div className="mt-4 border-t border-[#eeeaf4] pt-4"><ClientPaymentForm clientId={client.id} outstanding={outstanding} remainingAdBudget={remainingAdBudget} payments={servicePayments} canDelete={canManageClientPayments} /></div>}
+          {(salesEmployee || salesManager || canAccessFinance(user.role)) && client.status === 'ACTIVE' && outstanding > 0 && <div className="mt-4 border-t border-[#eeeaf4] pt-4"><ClientPaymentForm clientId={client.id} outstanding={outstanding} remainingAdBudget={remainingAdBudget} payments={servicePayments} canDelete={canManageClientPayments} banks={availableBanks} /></div>}
           {canManageClientPayments && hasMisallocatedContract && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#eeeaf4] pt-4"><p className="text-xs text-[#8a8396]">قيم الاشتراكات لا تطابق الأسعار المتفق عليها للخدمات. افتح التعديل واحفظ لتصحيحها.</p><ClientEditShortcut label="تصحيح الأسعار" className="btn btn-ghost" /></div>}
           {canManageClientPayments && client.status === 'ACTIVE' && outstanding <= 0 && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#eeeaf4] pt-4"><p className="text-xs text-[#8a8396]">{hasActiveSubscriptions ? 'تم سداد كامل قيمة الاشتراكات الحالية.' : hasPrintableQuote ? 'لا توجد اشتراكات جاهزة لاستقبال دفعة. احفظ بيانات العميل لتجهيز اشتراكاته.' : 'اختر خدمات للعميل واحفظها قبل تسجيل الدفعة.'}</p>{!hasActiveSubscriptions && <ClientEditShortcut label={hasPrintableQuote ? 'تجهيز الاشتراكات' : 'اختيار الخدمات'} />}</div>}
           {canManageClientPayments && client.status !== 'ACTIVE' && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#eeeaf4] pt-3"><p className="text-xs font-bold text-[#a26a12]">حوّل حالة العميل إلى «نشط» أولًا لتسجيل الدفعة.</p><ClientEditShortcut label="تعديل حالة العميل" className="btn btn-ghost" /></div>}

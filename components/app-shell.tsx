@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bell, ChevronDown, LayoutDashboard, UsersRound, BriefcaseBusiness, Building2, ListTodo, BarChart3, Settings, LogOut, Search, CircleDollarSign, Megaphone, X, Menu, PanelRightClose, PanelRightOpen, CalendarDays } from 'lucide-react';
+import { Bell, ChevronDown, LayoutDashboard, UsersRound, BriefcaseBusiness, Building2, ListTodo, BarChart3, Settings, LogOut, Search, CircleDollarSign, Megaphone, X, Menu, PanelRightClose, PanelRightOpen, CalendarDays, Landmark } from 'lucide-react';
 import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { SessionUser } from '@/lib/auth';
@@ -15,6 +15,7 @@ const items: { href: string; label: string; icon: LucideIcon; admin?: boolean; m
   { href: '/social-media', label: 'السوشيال ميديا', icon: CalendarDays, socialMedia: true },
   { href: '/services', label: 'الخدمات والاشتراكات', icon: BriefcaseBusiness, managersAndSales: true },
   { href: '/finance', label: 'المالية', icon: CircleDollarSign, admin: true },
+  { href: '/accounting', label: 'البنوك والحسابات', icon: Landmark, admin: true },
   { href: '/advertising', label: 'ميزانيات الإعلانات', icon: Megaphone, admin: true },
   { href: '/team', label: 'الفريق والأقسام', icon: Building2, managers: true },
   { href: '/tasks', label: 'المهام والتسليمات', icon: ListTodo },

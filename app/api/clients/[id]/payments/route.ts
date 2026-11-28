@@ -75,10 +75,11 @@ export async function POST(request: Request, { params }: RouteContext) {
         ? await tx.financeTransaction.create({
           data: {
             transactionNo: code('FIN'),
-            type: 'SERVICE_REVENUE',
+            type: 'CURRENT_REVENUE',
             amount: serviceRevenueCents / 100,
             date,
             paymentMethod: parsed.data.paymentMethod,
+            bankAccountId: parsed.data.bankAccountId || undefined,
             category: 'دفعة عميل',
             description: `دفعة خدمات - ${access.client.name}`,
             clientId: id,
@@ -86,6 +87,11 @@ export async function POST(request: Request, { params }: RouteContext) {
           }
         })
         : null;
+      if (parsed.data.bankAccountId) {
+        const bank = await tx.bankAccount.findUnique({ where: { id: parsed.data.bankAccountId } });
+        if (!bank || !bank.isActive) throw new Error('BANK_NOT_FOUND');
+        await tx.bankAccount.update({ where: { id: bank.id }, data: { currentBalance: { increment: paymentCents / 100 } } });
+      }
       const payment = await tx.clientPayment.create({
         data: {
           paymentNo: code('PAY'),
@@ -95,10 +101,14 @@ export async function POST(request: Request, { params }: RouteContext) {
           adBudgetAmount: adBudgetCents / 100,
           date,
           paymentMethod: parsed.data.paymentMethod,
+          bankAccountId: parsed.data.bankAccountId || undefined,
           createdById: user.id,
           financeTransactionId: financeTransaction?.id
         }
       });
+      if (parsed.data.bankAccountId) {
+        await tx.bankTransaction.create({ data: { transactionNo: code('BNK'), bankAccountId: parsed.data.bankAccountId, type: 'DEPOSIT', amount: paymentCents / 100, date, description: `تحصيل دفعة العميل ${payment.paymentNo}`, referenceNo: payment.paymentNo, financeTransactionId: financeTransaction?.id, clientPaymentId: payment.id, createdById: user.id } });
+      }
       if (adBudgetCents > 0) {
         let wallet = await tx.adWallet.findFirst({
           where: { clientId: id },
@@ -151,6 +161,7 @@ export async function POST(request: Request, { params }: RouteContext) {
     if (message === 'CLIENT_NOT_ACTIVE') return NextResponse.json({ error: 'يمكن تسجيل الدفعات للعملاء النشطين فقط' }, { status: 400 });
     if (message === 'NO_OUTSTANDING_BALANCE') return NextResponse.json({ error: 'لا يوجد اشتراك بمبلغ مستحق لهذا العميل' }, { status: 400 });
     if (message === 'PAYMENT_EXCEEDS_BALANCE') return NextResponse.json({ error: 'مبلغ الدفعة أكبر من المبلغ المتبقي على العميل' }, { status: 400 });
+    if (message === 'BANK_NOT_FOUND') return NextResponse.json({ error: 'البنك غير موجود أو غير نشط' }, { status: 404 });
     return NextResponse.json({ error: 'تعذر تسجيل الدفعة' }, { status: 500 });
   }
 }
@@ -168,7 +179,7 @@ export async function DELETE(request: Request, { params }: RouteContext) {
     await prisma.$transaction(async tx => {
       const payment = await tx.clientPayment.findFirst({
         where: { id: body.transactionId, clientId: id },
-        select: { id: true, paymentNo: true, amount: true, paymentMethod: true, adBudgetAmount: true, financeTransactionId: true }
+        select: { id: true, paymentNo: true, amount: true, paymentMethod: true, adBudgetAmount: true, financeTransactionId: true, bankAccountId: true }
       });
       if (!payment) throw new Error('PAYMENT_NOT_FOUND');
       if (Number(payment.adBudgetAmount) > 0) {
@@ -195,6 +206,12 @@ export async function DELETE(request: Request, { params }: RouteContext) {
             totalRefunds: { increment: payment.adBudgetAmount }
           }
         });
+      }
+      if (payment.bankAccountId) {
+        const bank = await tx.bankAccount.findUnique({ where: { id: payment.bankAccountId } });
+        if (!bank || Number(bank.currentBalance) < Number(payment.amount)) throw new Error('BANK_BALANCE_CHANGED');
+        await tx.bankTransaction.deleteMany({ where: { clientPaymentId: payment.id } });
+        await tx.bankAccount.update({ where: { id: payment.bankAccountId }, data: { currentBalance: { decrement: payment.amount } } });
       }
       if (payment.financeTransactionId) {
         await tx.financeTransaction.delete({ where: { id: payment.financeTransactionId } });
@@ -223,6 +240,7 @@ export async function DELETE(request: Request, { params }: RouteContext) {
     if (message === 'FORBIDDEN') return NextResponse.json({ error: 'غير مصرح' }, { status: 403 });
     if (message === 'PAYMENT_NOT_FOUND') return NextResponse.json({ error: 'الدفعة غير موجودة' }, { status: 404 });
     if (message === 'AD_BUDGET_ALREADY_SPENT') return NextResponse.json({ error: 'لا يمكن حذف الدفعة لأن جزء ميزانية الإعلانات منها تم إنفاقه' }, { status: 409 });
+    if (message === 'BANK_BALANCE_CHANGED') return NextResponse.json({ error: 'لا يمكن عكس الدفعة لأن رصيد البنك تغيّر' }, { status: 409 });
     return NextResponse.json({ error: 'تعذر حذف الدفعة' }, { status: 500 });
   }
 }

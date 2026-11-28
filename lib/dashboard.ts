@@ -25,7 +25,7 @@ export async function getDashboardData() {
     prisma.task.count({ where: { deadline: { lt: now }, status: { notIn: ['APPROVED', 'CANCELLED'] } } }),
     prisma.employee.count({ where: { employmentStatus: 'ACTIVE' } }),
     prisma.department.count({ where: { isActive: true } }),
-    prisma.financeTransaction.aggregate({ where: { type: { in: ['SERVICE_REVENUE', 'ADDITIONAL_REVENUE'] } }, _sum: { amount: true } }),
+    prisma.financeTransaction.aggregate({ where: { type: { in: ['SERVICE_REVENUE', 'ADDITIONAL_REVENUE', 'CURRENT_REVENUE'] } }, _sum: { amount: true } }),
     prisma.financeTransaction.aggregate({ where: { type: { in: ['OPERATING_EXPENSE', 'EMPLOYEE_SALARY', 'DIRECT_CLIENT_COST', 'MARKETING_EXPENSE', 'OTHER_EXPENSE'] } }, _sum: { amount: true } }),
     prisma.financeTransaction.aggregate({ where: { type: 'EMPLOYEE_SALARY', date: { gte: monthStart } }, _sum: { amount: true } }),
     prisma.adWallet.aggregate({ _sum: { balance: true } }),
@@ -50,7 +50,7 @@ export async function getMonthlyFinance() {
   rows.forEach(row => {
     const key = `${row.date.getFullYear()}-${String(row.date.getMonth() + 1).padStart(2, '0')}`;
     const item = map.get(key) ?? { month: key, revenue: 0, expenses: 0 };
-    if (row.type === 'SERVICE_REVENUE' || row.type === 'ADDITIONAL_REVENUE') item.revenue += Number(row.amount);
+    if (row.type === 'SERVICE_REVENUE' || row.type === 'ADDITIONAL_REVENUE' || row.type === 'CURRENT_REVENUE') item.revenue += Number(row.amount);
     else item.expenses += Number(row.amount);
     map.set(key, item);
   });
